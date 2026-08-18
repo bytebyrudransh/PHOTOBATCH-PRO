@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="PhotoBatch Pro — Batch photo extractor, compressor, Windows-style editor, and sequential renamer.">
+    <title>PhotoBatch Pro — Batch Photo Processor & Editor</title>
+    <link rel="stylesheet" href="/static/style.css">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📸</text></svg>">
+</head>
+<body>
+
+    <!-- ═══ Top Bar ═══════════════════════════════════════════════════ -->
+    <header class="top-bar" id="topBar">
+        <div class="top-bar__brand">
+            <div class="top-bar__logo">PHOTO<span>BATCH</span> PRO</div>
+            <div class="top-bar__version">v1.4</div>
+        </div>
+        <div class="top-bar__status">
+            <div class="status-indicator" id="statusIndicator">
+                <div class="status-dot status-dot--idle" id="statusDot"></div>
+                <span id="statusText">Ready</span>
+                <span style="color: var(--border-subtle); margin: 0 4px;">|</span>
+                <span id="statusCounts">0 Scans, 0 Photos</span>
+            </div>
+            
+            <button class="btn-review-badge" id="btnTopReview" onclick="switchMainView('scans')" style="display: none;">
+                ⚠️ Needs Review (<span id="topReviewCount">0</span>)
+            </button>
+        </div>
+    </header>
+
+    <!-- ═══ Review Alert Bar ══════════════════════════════════════════ -->
+    <div class="review-bar" id="reviewBar">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+        <span id="reviewBarText">Pages need manual review.</span>
+        <button class="btn-review-action" onclick="switchMainView('scans')">🔍 View & Recrop Scanned Pages</button>
+    </div>
+
+    <!-- ═══ Main Layout ═══════════════════════════════════════════════ -->
+    <main class="main-layout">
+
+        <!-- ─── Panel 1: Upload (Compact) ───────────────────────────── -->
+        <section class="panel panel--upload" id="panelUpload">
+            <div class="panel__header">
+                <div style="display: flex; align-items: center; gap: 8px;">
+                    <span class="panel__number">1</span>
+                    <div class="panel__title">Upload Scanned Form Pages</div>
+                </div>
+                <div class="upload-counter-inline" id="uploadCounterInline" style="display: none;">
+                    <span id="uploadCountNum">0</span> scans
+                    <button class="btn-clear-uploads" onclick="clearUploads()" title="Clear all uploaded scans">Clear</button>
+                </div>
+            </div>
+
+            <div class="upload-zone upload-zone--compact" id="uploadZone" onclick="document.getElementById('fileInput').click()">
+                <div class="upload-zone__row">
+                    <span class="upload-zone__icon-small">📄</span>
+                    <div class="upload-zone__text-compact">
+                        <strong>Click to Add</strong> or Drag & Drop scanned pages (JPG / PNG / TIFF)
+                    </div>
+                    <button type="button" class="btn-add-scans" onclick="event.stopPropagation(); document.getElementById('fileInput').click()">
+                        + Add Scans
+                    </button>
+                </div>
+                <input type="file" id="fileInput" multiple accept=".jpg,.jpeg,.png,.tif,.tiff">
+            </div>
+
+            <div class="upload-list" id="uploadList"></div>
+        </section>
+
+        <!-- ─── Panel 2: Settings (Compact) ─────────────────────────── -->
+        <section class="panel panel--settings" id="panelSettings">
+            <div class="panel__header">
+                <div style="display: flex; align-items: center; gap: 8px;">
+                    <span class="panel__number">2</span>
+                    <div class="panel__title">Auto-Crop & Compression</div>
+                </div>
+            </div>
+
+            <div class="settings-group settings-group--compact">
+                <div class="setting-row">
+                    <div class="setting-label">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+                        Target Size
+                    </div>
+                    <div class="setting-control">
+                        <input type="range" id="targetKb" min="5" max="100" value="25" step="5" oninput="updateSettingDisplay('targetKb', this.value + ' KB')">
+                        <div class="setting-value" id="targetKbValue">25 KB</div>
+                    </div>
+                </div>
+
+                <div class="setting-row">
+                    <div class="setting-label">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="2" width="20" height="20" rx="2"/><line x1="12" y1="2" x2="12" y2="22"/></svg>
+                        Photos / Page
+                    </div>
+                    <div class="setting-control">
+                        <input type="range" id="formsPerPage" min="1" max="4" value="2" step="1" oninput="updateSettingDisplay('formsPerPage', this.value + (this.value === '3' ? ' (Triple)' : ''))">
+                        <div class="setting-value" id="formsPerPageValue">2</div>
+                    </div>
+                </div>
+
+                <div class="setting-row">
+                    <div class="setting-label">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                        Top Region
+                    </div>
+                    <div class="setting-control">
+                        <input type="range" id="topFrac" min="0.05" max="0.50" value="0.15" step="0.05" oninput="updateSettingDisplay('topFrac', (this.value * 100).toFixed(0) + '%')">
+                        <div class="setting-value" id="topFracValue">15%</div>
+                    </div>
+                </div>
+            </div>
+
+            <button class="btn-extract" id="btnExtract" onclick="extractPhotos()" disabled>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+                Extract & Crop All Photos
+            </button>
+
+            <div class="progress-container" id="progressContainer">
+                <div class="progress-bar">
+                    <div class="progress-bar__fill" id="progressFill"></div>
+                </div>
+                <div class="progress-text" id="progressText">Processing...</div>
+            </div>
+        </section>
+
+        <!-- ─── Panel 3: Chat ───────────────────────────────────────── -->
+        <aside class="panel panel--chat" id="panelChat">
+            <div class="chat-header">
+                <div class="chat-header__icon">🤖</div>
+                <div class="chat-header__title">Photo AI Assistant</div>
+                <div class="chat-header__status" id="chatStatusDot"></div>
+            </div>
+
+            <div class="chat-messages" id="chatMessages">
+                <div class="chat-msg chat-msg--bot">
+                    <div class="chat-msg__label">🤖 Assistant</div>
+                    <div class="chat-msg__bubble">
+                        <strong>PhotoBatch Pro Ready!</strong><br><br>
+                        • <strong>View & Recrop</strong>: Click the <strong>📄 Scanned Pages</strong> tab to see full pages and drag custom crop boxes directly on your documents.<br>
+                        • <strong>Edit Photos</strong>: Click <strong>✏️ Edit</strong> on any extracted photo to rotate or adjust lighting without unexpected cropping.<br>
+                        • <strong>Delete</strong>: Click 🗑️ on any photo to remove it instantly.
+                    </div>
+                </div>
+            </div>
+
+            <div class="chat-quick-actions">
+                <button class="btn-quick" onclick="sendChat('How do I recrop from the full paper?')">✂️ Recrop full paper</button>
+                <button class="btn-quick" onclick="sendChat('How do I delete photos?')">🗑️ Delete photo</button>
+                <button class="btn-quick" onclick="sendChat('How do I rename photos?')">🏷️ Rename help</button>
+            </div>
+
+            <div class="chat-input-container">
+                <input type="text" class="chat-input" id="chatInput" placeholder="Ask a question or type a command..." onkeydown="if(event.key==='Enter')sendChat()">
+                <button class="btn-chat-send" onclick="sendChat()">
+                    <svg viewBox="0 0 24 24" fill="currentColor"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>
+                </button>
+            </div>
+        </aside>
+
+        <!-- ─── Panel 4: Main Scanned Pages & Extracted Photos (Big View) ── -->
+        <section class="panel panel--photos" id="panelPhotos">
+            <div class="panel__header">
+                <div style="display: flex; align-items: center; gap: 12px;">
+                    <span class="panel__number">3</span>
+                    <div class="main-tabs">
+                        <button class="main-tab-btn active" id="tabExtractedPhotos" onclick="switchMainView('photos')">
+                            🖼️ Extracted Student Photos (<span id="photoCount">0</span>)
+                        </button>
+                        <button class="main-tab-btn" id="tabScannedPages" onclick="switchMainView('scans')">
+                            📄 View Scanned Pages & Recrop (<span id="scansCountTab">0</span>)
+                        </button>
+                    </div>
+                </div>
+                <div class="panel__actions">
+                    <button class="btn-small btn-small--warning" id="btnShowReview" onclick="switchMainView('scans')" style="display: none;">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="12" height="12"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/></svg>
+                        Needs Review (<span id="reviewCount">0</span>)
+                    </button>
+                </div>
+            </div>
+
+            <!-- VIEW 1: Extracted Photos Grid -->
+            <div id="viewPhotosSection">
+                <div class="photo-grid-empty" id="photoGridEmpty">
+                    <div class="photo-grid-empty__icon">🖼️</div>
+                    <div class="photo-grid-empty__text">No photos extracted yet</div>
+                    <div class="photo-grid-empty__hint">Upload scans above and click "Extract & Crop All Photos" or switch to Scanned Pages to crop manually.</div>
+                </div>
+                <div class="photo-grid" id="photoGrid" style="display: none;"></div>
+            </div>
+
+            <!-- VIEW 2: Direct Scanned Pages & Live Recrop Canvas -->
+            <div id="viewScansSection" style="display: none;">
+                <!-- Filmstrip / Page Carousel -->
+                <div class="scan-filmstrip-bar" id="scanFilmstripBar">
+                    <div class="scan-filmstrip-label">Select Page:</div>
+                    <div class="scan-filmstrip-list" id="scanFilmstripList">
+                        <!-- Populated dynamically with thumbnail cards -->
+                    </div>
+                    <button class="btn-add-crop-box" onclick="addReviewCropBox()">+ Add Photo Crop Box</button>
+                </div>
+
+                <!-- Live Large Interactive Scan Canvas -->
+                <div class="embedded-scan-container">
+                    <div class="embedded-scan-toolbar">
+                        <span class="embedded-scan-title" id="embeddedScanTitle">Scanned Paper View</span>
+                        <div class="review-zoom-controls">
+                            <button class="btn-zoom active" id="btnFitPaper" onclick="setScanViewMode('fit')">🔍 Fit Paper</button>
+                            <button class="btn-zoom" id="btnZoom100" onclick="setScanViewMode('100')">100%</button>
+                            <button class="btn-zoom" onclick="zoomScanBy(0.2)">➕</button>
+                            <button class="btn-zoom" onclick="zoomScanBy(-0.2)">➖</button>
+                        </div>
+                    </div>
+
+                    <div class="embedded-scan-canvas" id="reviewCanvasArea">
+                        <div class="review-scan-wrapper" id="reviewScanWrapper">
+                            <img id="reviewScanImg" src="" alt="Scanned Paper" onload="onReviewImageLoaded()">
+                            <div id="reviewBoxesContainer"></div>
+                        </div>
+                    </div>
+
+                    <div class="embedded-scan-footer">
+                        <div class="review-slider-col">
+                            <label>Box Width</label>
+                            <input type="range" id="reviewBoxWidthSlider" min="40" max="600" value="180" oninput="adjustActiveBoxSize('w', this.value)">
+                        </div>
+                        <div class="review-slider-col">
+                            <label>Box Height (Aspect ~3:4)</label>
+                            <input type="range" id="reviewBoxHeightSlider" min="40" max="800" value="240" oninput="adjustActiveBoxSize('h', this.value)">
+                        </div>
+                        <button class="btn-save-recrop" onclick="saveReviewRecrops()">
+                            💾 Save & Apply Re-crop
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ─── Panel 5: Renamer ────────────────────────────────────── -->
+        <section class="panel panel--renamer" id="panelRenamer">
+            <div class="panel__header">
+                <div style="display: flex; align-items: center; gap: 8px;">
+                    <span class="panel__number">4</span>
+                    <div>
+                        <div class="panel__title">Sequential Student Renamer</div>
+                        <div class="panel__subtitle">Rename (e.g. 1.jpg → roll number / student name)</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="renamer-layout">
+                <div class="renamer-input">
+                    <div class="renamer-hint">
+                        Paste Names List <em>(1 per line, matching photo order 1, 2, 3...)</em>:
+                    </div>
+                    <textarea class="renamer-textarea" id="renamerTextarea" placeholder="Ayush Sharma&#10;Shivanshu Kumar&#10;Rahul Tiwari&#10;4758&#10;123456858451" oninput="updateRenamePreview()"></textarea>
+                    <div class="renamer-count">
+                        <span id="renamerCountText"><span class="renamer-count__num">0</span> lines entered</span>
+                    </div>
+                    <button class="btn-rename" id="btnRename" onclick="renameBatch()" disabled>
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                        Rename Photos
+                    </button>
+                </div>
+                <div>
+                    <div class="renamer-hint" style="margin-bottom: 8px;">Rename Match Preview:</div>
+                    <div class="rename-preview" id="renamePreview">
+                        <div class="rename-empty-state">
+                            Paste a list of names or roll numbers on the left to see the rename mapping.
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- ═══════════════════════════════════════════════════════════════ -->
+    <!-- MODAL 1: WINDOWS PHOTOS STYLE PHOTO EDITOR                      -->
+    <!-- ═══════════════════════════════════════════════════════════════ -->
+    <div class="modal-backdrop" id="editorModal" style="display: none;">
+        <div class="editor-window">
+            <div class="editor-top-bar">
+                <span class="editor-title" id="editorFilename">photo.jpg</span>
+                
+                <div class="editor-tabs">
+                    <button class="editor-tab active" id="tabCrop" onclick="setEditorTab('crop')">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2v14a2 2 0 002 2h14M18 22V8a2 2 0 00-2-2H2"/></svg>
+                        Crop & Rotate
+                    </button>
+                    <button class="editor-tab" id="tabAdjust" onclick="setEditorTab('adjust')">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+                        Adjustment
+                    </button>
+                    <button class="editor-tab" id="tabFilter" onclick="setEditorTab('filter')">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2.69l5.66 5.66a8 8 0 11-11.31 0z"/></svg>
+                        Filter
+                    </button>
+                </div>
+
+                <div class="editor-header-actions">
+                    <button class="btn-editor-delete" onclick="deleteCurrentPhotoFromEditor()" title="Delete this photo">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>
+                        Delete
+                    </button>
+                    <button class="btn-editor-save" onclick="savePhotoEdits()">Save</button>
+                    <button class="btn-editor-cancel" onclick="closeEditorModal()">Cancel</button>
+                </div>
+            </div>
+
+            <div class="editor-body">
+                <div class="editor-canvas-container" id="editorCanvasContainer">
+                    <div class="editor-image-wrapper" id="editorImageWrapper">
+                        <img id="editorImage" src="" alt="Editing photo">
+                        <div class="crop-overlay" id="cropOverlay">
+                            <div class="crop-handle crop-handle--nw" data-handle="nw"></div>
+                            <div class="crop-handle crop-handle--ne" data-handle="ne"></div>
+                            <div class="crop-handle crop-handle--se" data-handle="se"></div>
+                            <div class="crop-handle crop-handle--sw" data-handle="sw"></div>
+                            <div class="crop-handle crop-handle--n" data-handle="n"></div>
+                            <div class="crop-handle crop-handle--e" data-handle="e"></div>
+                            <div class="crop-handle crop-handle--s" data-handle="s"></div>
+                            <div class="crop-handle crop-handle--w" data-handle="w"></div>
+                            <div class="crop-badge">Drag handle or use arrow keys to crop the image</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="editor-sidebar" id="editorSidebar" style="display: none;">
+                    <div id="adjustControls" style="display: none;">
+                        <div class="sidebar-heading">Light & Color</div>
+                        <div class="sidebar-row">
+                            <label>Brightness</label>
+                            <span class="sidebar-val" id="valBrightness">0</span>
+                            <input type="range" id="inputBrightness" min="-100" max="100" value="0" oninput="applyLiveFilters()">
+                        </div>
+                        <div class="sidebar-row">
+                            <label>Contrast</label>
+                            <span class="sidebar-val" id="valContrast">0</span>
+                            <input type="range" id="inputContrast" min="-100" max="100" value="0" oninput="applyLiveFilters()">
+                        </div>
+                    </div>
+
+                    <div id="filterControls" style="display: none;">
+                        <div class="sidebar-heading">Preset Filters</div>
+                        <div class="filter-grid">
+                            <button class="btn-filter-preset active" onclick="setFilter('none')">Original</button>
+                            <button class="btn-filter-preset" onclick="setFilter('auto_enhance')">Auto-Enhance</button>
+                            <button class="btn-filter-preset" onclick="setFilter('grayscale')">B&W / Grayscale</button>
+                            <button class="btn-filter-preset" onclick="setFilter('warm')">Warm Tone</button>
+                            <button class="btn-filter-preset" onclick="setFilter('cool')">Cool Tone</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="editor-bottom-bar" id="editorBottomBar">
+                <button class="btn-icon" title="Rotate Left 90°" onclick="rotatePhotoBy(-90)">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2.5 2v6h6M2.66 15.57a10 10 0 10.57-8.38l-6.73.81"/></svg>
+                </button>
+                <button class="btn-icon" title="Rotate Right 90°" onclick="rotatePhotoBy(90)">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.5 2v6h-6M21.34 15.57a10 10 0 11-.57-8.38l6.73.81"/></svg>
+                </button>
+                
+                <div class="angle-dial-container">
+                    <span class="angle-dial-readout" id="angleReadout">0°</span>
+                    <input type="range" class="angle-slider" id="angleSlider" min="-45" max="45" value="0" step="0.5" oninput="setFineAngle(this.value)">
+                </div>
+
+                <div class="aspect-presets">
+                    <button class="btn-preset active" onclick="setAspect('free')">Free</button>
+                    <button class="btn-preset" onclick="setAspect('3:4')">3:4 (ID Photo)</button>
+                    <button class="btn-preset" onclick="setAspect('1:1')">1:1 Square</button>
+                </div>
+
+                <button class="btn-icon" title="Flip Horizontal" onclick="flipPhoto('h')">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 3H5a2 2 0 00-2 2v14c0 1.1.9 2 2 2h3M16 3h3a2 2 0 012 2v14a2 2 0 01-2 2h-3M12 2v20"/></svg>
+                </button>
+                <button class="btn-icon" title="Reset All" onclick="resetEditor()">
+                    Reset
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ═══ Toast Container ═══════════════════════════════════════════ -->
+    <div class="toast-container" id="toastContainer"></div>
+
+    <script src="/static/app.js"></script>
+</body>
+</html>
